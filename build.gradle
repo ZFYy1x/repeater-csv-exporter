@@ -1,0 +1,35 @@
+plugins {
+    id "java"
+}
+
+group = "com.zfy"
+version = "9.0.0"
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+dependencies {
+    compileOnly "net.portswigger.burp.extensions:montoya-api:2026.4"
+
+    // 用于导出 .xlsx。注意：最终 jar 会打成 fat jar，Burp 加载 fat jar 即可。
+    implementation "org.apache.poi:poi-ooxml:5.2.5"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+}
+
+jar {
+    archiveBaseName.set("repeater-csv-exporter-v9-general-all")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+
+    exclude "META-INF/*.SF"
+    exclude "META-INF/*.DSA"
+    exclude "META-INF/*.RSA"
+}
