@@ -170,6 +170,34 @@ public class RepeaterCsvExporter implements BurpExtension {
         log("========== 主 Pane 诊断开始 ==========");
         List<RepeaterRoot> roots = findRepeaterRoots(true);
         log("命中 Repeater Root 数量：" + roots.size());
+        log("");
+
+        log("--- 所有 JTabbedPane 列表（含 tab 标题）---");
+        int totalPanes = 0;
+        for (Window window : Window.getWindows()) {
+            if (!window.isShowing()) continue;
+            List<JTabbedPane> allPanes = findComponents(window, JTabbedPane.class, Collections.newSetFromMap(new IdentityHashMap<>()));
+            for (JTabbedPane pane : allPanes) {
+                int tc = safeTabCount(pane);
+                if (tc == 0) continue;
+                totalPanes++;
+                StringBuilder sb = new StringBuilder();
+                sb.append("  Pane#").append(totalPanes)
+                  .append(" [").append(pane.getClass().getName()).append("]")
+                  .append(" tabCount=").append(tc)
+                  .append(" selected=").append(safeSelectedIndex(pane))
+                  .append(" tabs:");
+                int limit = Math.min(tc, 80);
+                for (int j = 0; j < limit; j++) {
+                    if (j > 0) sb.append(" | ");
+                    sb.append(j).append("=").append(safeTabTitle(pane, j));
+                }
+                if (tc > limit) sb.append(" | ...");
+                log(sb.toString());
+            }
+        }
+        log("共发现 " + totalPanes + " 个非空 JTabbedPane");
+        log("");
 
         for (int r = 0; r < roots.size(); r++) {
             RepeaterRoot root = roots.get(r);
@@ -683,8 +711,34 @@ public class RepeaterCsvExporter implements BurpExtension {
                 continue;
             }
 
-            List<JTabbedPane> tabbedPanes = findComponents(window, JTabbedPane.class, Collections.newSetFromMap(new IdentityHashMap<>()));
-            for (JTabbedPane pane : tabbedPanes) {
+            // 先扫描当前 Window 内所有 JTabbedPane，找出嵌套的 Repeater 请求列表 pane
+            List<JTabbedPane> allPanesInWindow = findComponents(window, JTabbedPane.class, Collections.newSetFromMap(new IdentityHashMap<>()));
+            JTabbedPane nestedRepeaterPane = null;
+            int nestedRepeaterTabCount = 0;
+
+            for (JTabbedPane pane : allPanesInWindow) {
+                if (seenPanes.contains(pane)) {
+                    continue;
+                }
+                int tc = safeTabCount(pane);
+                if (tc >= 3 && pane.getClass().getName().startsWith("burp.")) {
+                    if (tc > nestedRepeaterTabCount) {
+                        nestedRepeaterTabCount = tc;
+                        nestedRepeaterPane = pane;
+                    }
+                }
+            }
+
+            // 如果找到嵌套的 Repeater 请求列表，直接用它
+            if (nestedRepeaterPane != null) {
+                seenPanes.add(nestedRepeaterPane);
+                result.add(new RepeaterRoot("重发器", nestedRepeaterPane));
+                log("命中 Repeater Tab：重发器（嵌套 pane, tabCount=" + nestedRepeaterTabCount + ", class=" + nestedRepeaterPane.getClass().getName() + ")");
+                continue;
+            }
+
+            // Fallback: 用原有逻辑匹配顶层 tab 名
+            for (JTabbedPane pane : allPanesInWindow) {
                 if (seenPanes.contains(pane)) {
                     continue;
                 }

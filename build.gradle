@@ -11,7 +11,7 @@ java {
 }
 
 dependencies {
-    compileOnly "net.portswigger.burp.extensions:montoya-api:2026.4"
+    compileOnly "net.portswigger.burp.extensions:montoya-api:2026.7"
 
     // 用于导出 .xlsx。注意：最终 jar 会打成 fat jar，Burp 加载 fat jar 即可。
     implementation "org.apache.poi:poi-ooxml:5.2.5"
